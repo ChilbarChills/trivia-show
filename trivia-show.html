@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trivia Show</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Domine:wght@700&family=Inter:wght@400;500;600&family=Oswald:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/trivia.css">
+</head>
+<body>
+
+<!-- ================= SETUP ================= -->
+<div id="setupScreen" class="screen">
+  <div class="setup-card">
+    <div class="setup-header">
+      <h1 class="logo">Trivia Show</h1>
+      <p class="tagline">Five categories, five clues, one screen</p>
+    </div>
+
+    <div>
+      <label class="field-label" for="titleInput">Game title</label>
+      <input id="titleInput" class="text-input" maxlength="60" placeholder="Trivia Show">
+    </div>
+
+    <div class="setup-group">
+      <label class="field-label" for="setupBoardSelect">Board</label>
+      <div class="setup-board-row">
+        <select id="setupBoardSelect" class="board-select" aria-label="Select board"></select>
+        <button id="setupAddBoardBtn" class="btn small" type="button">New board</button>
+        <button id="setupRenameBoardBtn" class="btn small" type="button">Rename</button>
+        <button id="setupDeleteBoardBtn" class="btn small danger" type="button">Delete</button>
+      </div>
+    </div>
+
+    <div class="setup-group">
+      <label class="field-label" for="teamList">Teams</label>
+      <div id="teamList"></div>
+      <button id="addTeamBtn" class="btn small" type="button">Add team</button>
+    </div>
+
+    <div class="setup-actions">
+      <button id="startBtn" class="btn primary large" type="button">Start game</button>
+      <button id="editBtn" class="btn large" type="button">Edit board</button>
+    </div>
+
+    <p class="fineprint">
+      Click a tile to open it, press <kbd>Space</kbd> to reveal, and <kbd>Esc</kbd> to return. Use Edit board to customize clues, values, and background images.
+    </p>
+  </div>
+</div>
+
+<!-- ================= BOARD ================= -->
+<div id="boardScreen" class="screen hidden">
+  <header class="topbar">
+    <div class="brand-group">
+      <div class="brand" id="brandTitle">Trivia Show</div>
+      <select id="boardSelect" class="board-select" title="Switch board" aria-label="Switch board"></select>
+    </div>
+
+    <div id="scorebar" class="scorebar"></div>
+
+    <div class="top-actions">
+      <button id="buzzerBtn" class="icon-btn" type="button" title="Connect to buzzer">
+        <span id="buzzerDot" class="buzzer-dot"></span>
+        <span id="buzzerBtnLabel">Buzzer</span>
+      </button>
+      <button id="soundBtn" class="icon-btn icon-only" type="button" title="Toggle sound" aria-label="Toggle sound"></button>
+      <button id="fsBtn" class="icon-btn icon-only" type="button" title="Toggle fullscreen" aria-label="Toggle fullscreen">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+      </button>
+      <button id="menuBtn" class="icon-btn" type="button">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+        <span>Menu</span>
+      </button>
+    </div>
+  </header>
+
+  <div id="editbar" class="editbar hidden">
+    <span class="editbar-badge">Editing</span>
+    <span class="editbar-hint">Select a category or tile to edit</span>
+    <span class="editbar-legend" title="Questions that have clue text"><span class="legend-lamp"></span>Has clue</span>
+    <div class="editbar-actions">
+      <button id="addBoardBtn" class="btn small" type="button">New board</button>
+      <button id="renameBoardBtn" class="btn small" type="button">Rename</button>
+      <button id="deleteBoardBtn" class="btn small danger" type="button">Delete board</button>
+      <button id="addCategoryBtn" class="btn small" type="button">Add category</button>
+      <button id="addRowBtn" class="btn small" type="button">Add row</button>
+      <button id="removeRowBtn" class="btn small" type="button">Remove row</button>
+      <button id="doneEditingBtn" class="btn small primary" type="button">Done</button>
+    </div>
+  </div>
+
+  <main id="board" class="board"></main>
+</div>
+
+<!-- ================= CLUE ================= -->
+<div id="clueScreen" class="screen hidden">
+  <div id="clueBg" class="clue-bg"></div>
+  <div id="answerBg" class="clue-bg"></div>
+
+  <div class="clue-top">
+    <span id="clueCategory"></span>
+    <span id="clueValue"></span>
+    <span id="typewriterStatus" class="tw-status hidden"></span>
+    <span id="clueTimer" class="clue-timer hidden">0:30</span>
+  </div>
+
+  <div class="clue-stage">
+    <div id="clueText" class="clue-text"></div>
+    <img id="clueImg" class="clue-img hidden" alt="">
+    <div id="choices" class="choices hidden"></div>
+  </div>
+
+  <div id="answerPanel" class="answer-panel hidden">
+    <div class="answer-label">Answer</div>
+    <div id="answerText" class="answer-text"></div>
+    <img id="answerImg" class="answer-img hidden" alt="">
+    <div id="awardRow" class="award-row"></div>
+  </div>
+
+  <div class="clue-footer">
+    <button id="timerBtn" class="btn" type="button" title="Start or pause 30-second clock (T)"></button>
+    <button id="timerResetBtn" class="btn hidden" type="button" title="Reset clock to 30 seconds">Reset</button>
+    <button id="pauseClueBtn" class="btn hidden" type="button">Pause <kbd>P</kbd></button>
+    <button id="finishClueBtn" class="btn hidden" type="button">Show all</button>
+    <button id="revealBtn" class="btn primary" type="button">Reveal answer <kbd>Space</kbd></button>
+    <button id="backBtn" class="btn" type="button">Back to board <kbd>Esc</kbd></button>
+  </div>
+</div>
+
+<!-- ================= WAGER ================= -->
+<div id="wagerScreen" class="screen hidden">
+  <div class="wager-card">
+    <div class="wager-kicker">Daily Double</div>
+    <div id="wagerCategory" class="wager-cat"></div>
+    <div class="wager-note">Board value: <span id="wagerValue"></span></div>
+    <div class="wager-input-wrap">
+      <span>$</span>
+      <input id="wagerInput" type="number" min="0" step="100" inputmode="numeric">
+    </div>
+    <div class="modal-actions" style="justify-content:center">
+      <button id="wagerStartBtn" class="btn primary" type="button">Start clue <kbd>Enter</kbd></button>
+      <button id="wagerBackBtn" class="btn" type="button">Back</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= MULTIPLIER SPLASH ================= -->
+<div id="doubleSplash" class="screen double-splash hidden">
+  <div class="double-card">
+    <div id="doubleBadge" class="double-badge">2&times;</div>
+    <div id="doubleTitle" class="double-title">Double points</div>
+    <div id="doubleSub" class="double-sub"></div>
+  </div>
+</div>
+
+<!-- ================= CLUE EDITOR ================= -->
+<div id="clueEditorModal" class="modal hidden">
+  <div class="modal-card editor-card">
+    <div class="modal-head">
+      <div>
+        <h2 id="clueEditorTitle" class="modal-title">Edit clue</h2>
+        <p id="clueEditorSub" class="modal-sub"></p>
+      </div>
+      <button id="clueEditorCloseBtn" class="icon-btn icon-only" type="button" title="Close" aria-label="Close">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div class="editor-grid">
+      <section class="editor-section">
+        <div class="editor-section-head"><span class="dot"></span><h3>Question</h3></div>
+        <label class="field-label" for="editClueText">Clue text</label>
+        <textarea id="editClueText" class="editor-textarea" placeholder="Write the clue"></textarea>
+        <div class="edit-row">
+          <div class="edit-field">
+            <label class="field-label" for="editValue">Value</label>
+            <div class="value-input-wrap"><span>$</span><input id="editValue" type="number" min="0" step="100"></div>
+          </div>
+          <label class="checkline"><input id="editDailyDouble" type="checkbox"> Daily Double</label>
+        </div>
+        <label class="checkline"><input id="editMcq" type="checkbox"> Multiple choice (4 options)</label>
+        <div id="mcqFields" class="mcq-fields">
+          <p class="mcq-hint">Enter four options and select the correct one</p>
+          <div class="mcq-row"><span class="mcq-letter">A</span><input id="mcq0" class="text-input" placeholder="Option A"><label class="mcq-correct"><input type="radio" name="mcqCorrect" id="mcqCorrect0" checked> Correct</label></div>
+          <div class="mcq-row"><span class="mcq-letter">B</span><input id="mcq1" class="text-input" placeholder="Option B"><label class="mcq-correct"><input type="radio" name="mcqCorrect" id="mcqCorrect1"> Correct</label></div>
+          <div class="mcq-row"><span class="mcq-letter">C</span><input id="mcq2" class="text-input" placeholder="Option C"><label class="mcq-correct"><input type="radio" name="mcqCorrect" id="mcqCorrect2"> Correct</label></div>
+          <div class="mcq-row"><span class="mcq-letter">D</span><input id="mcq3" class="text-input" placeholder="Option D"><label class="mcq-correct"><input type="radio" name="mcqCorrect" id="mcqCorrect3"> Correct</label></div>
+        </div>
+        <div class="image-field">
+          <div class="field-label">Question background</div>
+          <div id="editBgPreview" class="image-preview"><span>No image</span></div>
+          <div class="image-actions">
+            <button id="editBgUploadBtn" class="btn small" type="button">Upload</button>
+            <button id="editBgRemoveBtn" class="btn small" type="button">Remove</button>
+            <input id="editBgFile" type="file" accept="image/*" class="hidden">
+          </div>
+          <div class="url-row">
+            <input id="editBgUrl" class="text-input" placeholder="Paste image URL">
+            <button id="editBgUrlBtn" class="btn small" type="button">Use</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="editor-section answer-section">
+        <div class="editor-section-head"><span class="dot"></span><h3>Answer</h3></div>
+        <label class="field-label" for="editAnswerText">Answer text</label>
+        <textarea id="editAnswerText" class="editor-textarea" placeholder="Write the answer"></textarea>
+        <div class="image-field">
+          <div class="field-label">Answer background</div>
+          <div id="editAnswerBgPreview" class="image-preview"><span>No image</span></div>
+          <div class="image-actions">
+            <button id="editAnswerBgUploadBtn" class="btn small" type="button">Upload</button>
+            <button id="editAnswerBgRemoveBtn" class="btn small" type="button">Remove</button>
+            <input id="editAnswerBgFile" type="file" accept="image/*" class="hidden">
+          </div>
+          <div class="url-row">
+            <input id="editAnswerBgUrl" class="text-input" placeholder="Paste image URL">
+            <button id="editAnswerBgUrlBtn" class="btn small" type="button">Use</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="modal-actions">
+      <button id="clueEditorSaveBtn" class="btn primary" type="button">Save clue</button>
+      <button id="clueEditorUnmarkBtn" class="btn hidden" type="button">Unmark tile</button>
+      <button id="clueEditorClearBtn" class="btn danger" type="button">Clear clue</button>
+      <span class="spacer"></span>
+      <button id="clueEditorCancelBtn" class="btn" type="button">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= CATEGORY EDITOR ================= -->
+<div id="categoryEditorModal" class="modal hidden">
+  <div class="modal-card narrow">
+    <h2 class="modal-title">Edit category</h2>
+    <div>
+      <label class="field-label" for="editCategoryName">Category name</label>
+      <input id="editCategoryName" class="text-input" maxlength="40">
+    </div>
+    <div class="modal-actions">
+      <button id="categorySaveBtn" class="btn primary" type="button">Save</button>
+      <button id="categoryDeleteBtn" class="btn danger" type="button">Delete category</button>
+      <span class="spacer"></span>
+      <button id="categoryCancelBtn" class="btn" type="button">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= TEAM EDITOR ================= -->
+<div id="teamEditorModal" class="modal hidden">
+  <div class="modal-card narrow">
+    <div class="modal-head">
+      <h2 class="modal-title">Edit team</h2>
+      <button id="teamEditorCloseBtn" class="icon-btn icon-only" type="button" title="Close" aria-label="Close">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div>
+      <label class="field-label" for="editTeamName">Team name</label>
+      <input id="editTeamName" class="text-input" maxlength="40" placeholder="Team name">
+    </div>
+    <div>
+      <label class="field-label" for="editTeamScore">Score</label>
+      <div class="value-input-wrap"><span>$</span><input id="editTeamScore" type="number" step="100" inputmode="numeric"></div>
+    </div>
+    <div class="quick-adjust">
+      <button class="btn small" type="button" data-nudge="-500">-$500</button>
+      <button class="btn small" type="button" data-nudge="-100">-$100</button>
+      <button class="btn small" type="button" data-nudge="100">+$100</button>
+      <button class="btn small" type="button" data-nudge="500">+$500</button>
+      <button id="teamScoreZeroBtn" class="btn small" type="button">Set $0</button>
+    </div>
+    <div class="modal-actions">
+      <button id="teamSaveBtn" class="btn primary" type="button">Save</button>
+      <span class="spacer"></span>
+      <button id="teamCancelBtn" class="btn" type="button">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= GROUPED HOST MENU ================= -->
+<div id="menuModal" class="modal hidden">
+  <div class="modal-card menu-card">
+    <div class="modal-head">
+      <div>
+        <h2 class="modal-title">Host menu</h2>
+        <p class="modal-sub">Manage boards, devices, backups, and round resets</p>
+      </div>
+      <button id="menuResumeBtn" class="icon-btn icon-only" type="button" title="Close (Esc)" aria-label="Close">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div class="menu-grid">
+      <div class="menu-section">
+        <div class="menu-section-title">Board</div>
+        <button id="menuEditBtn" class="menu-item" type="button">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          <span class="menu-item-label">Edit board</span>
+        </button>
+        <button id="menuAddBoardBtn" class="menu-item" type="button">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+          <span class="menu-item-label">New board</span>
+        </button>
+        <button id="menuLogsBtn" class="menu-item" type="button">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+          <span class="menu-item-label">Game logs</span>
+        </button>
+      </div>
+
+      <div class="menu-section">
+        <div class="menu-section-title">Devices &amp; display</div>
+        <button id="menuBuzzerBtn" class="menu-item" type="button">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></svg>
+          <span class="menu-item-label">Buzzer</span>
+          <span id="menuBuzzerMeta" class="menu-item-meta">Off</span>
+        </button>
+        <button id="menuSoundBtn" class="menu-item" type="button">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          <span class="menu-item-label">Sound</span>
+          <span id="menuSoundMeta" class="menu-item-meta">On</span>
+        </button>
+        <button id="menuFullscreenBtn" class="menu-item" type="button">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+          <span class="menu-item-label">Fullscreen</span>
+        </button>
+        <button id="menuCastBtn" class="menu-item" type="button">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 16.1A5 5 0 0 1 5.9 20M2 12.05A9 9 0 0 1 9.95 20M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><line x1="2" y1="20" x2="2.01" y2="20"/></svg>
+          <span class="menu-item-label">Cast to TV</span>
+        </button>
+      </div>
+
+      <div class="menu-section">
+        <div class="menu-section-title">Data</div>
+        <button id="menuBackupBtn" class="menu-item" type="button">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span class="menu-item-label">Export backup</span>
+          <span class="menu-item-meta">.json</span>
+        </button>
+        <button id="menuRestoreBtn" class="menu-item" type="button">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <span class="menu-item-label">Import backup</span>
+        </button>
+        <input id="restoreFileInput" type="file" accept=".json,application/json" class="hidden">
+      </div>
+
+      <div class="menu-section danger-zone">
+        <div class="menu-section-title">Reset</div>
+        <button id="menuClearBoardBtn" class="menu-item danger-item" type="button">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+          <span class="menu-item-label">Unmark all tiles</span>
+        </button>
+        <button id="menuResetScoresBtn" class="menu-item danger-item" type="button">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+          <span class="menu-item-label">Reset scores</span>
+        </button>
+        <button id="menuNewBtn" class="menu-item danger-item" type="button">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+          <span class="menu-item-label">New game</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="menu-footer">
+      <p class="menu-note">Changes save automatically in this browser. Backups include uploaded images.</p>
+      <kbd>Esc</kbd>
+    </div>
+  </div>
+</div>
+
+<!-- ================= LOGS ================= -->
+<div id="logsModal" class="modal hidden">
+  <div class="modal-card logs-card">
+    <div class="modal-head">
+      <div>
+        <h2 class="modal-title">Game logs</h2>
+        <p id="logsSub" class="modal-sub">Track every score change, clue, and board action</p>
+      </div>
+      <button id="logsCloseBtn" class="icon-btn icon-only" type="button" title="Close" aria-label="Close">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div id="logsList" class="logs-list"></div>
+    <div class="modal-actions">
+      <button id="logsClearBtn" class="btn danger" type="button">Clear logs</button>
+      <span class="spacer"></span>
+      <button id="logsDoneBtn" class="btn primary" type="button">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= CAST HELP ================= -->
+<div id="castModal" class="modal hidden">
+  <div class="modal-card cast-card">
+    <div class="modal-head">
+      <div>
+        <h2 class="modal-title">Cast to your TV</h2>
+        <p class="modal-sub">Uses Chrome tab casting with no account or setup</p>
+      </div>
+      <button id="castCloseBtn" class="icon-btn icon-only" type="button" title="Close" aria-label="Close">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <ol class="cast-steps">
+      <li>Connect your laptop and Chromecast or Google TV to the <strong>same Wi-Fi</strong>.</li>
+      <li>In Chrome, open <strong>Menu &rarr; Cast, save, and share &rarr; Cast</strong> (or right-click this page and select <strong>Cast</strong>).</li>
+      <li>Choose your TV, then pick <strong>Cast tab</strong> to mirror this board.</li>
+      <li>Return here and press <kbd>F11</kbd> or use Fullscreen for a clean TV display.</li>
+    </ol>
+    <p class="cast-note">The TV mirrors this tab while you host from the laptop. Game audio plays through the TV too.</p>
+    <p class="cast-note" id="castOriginNote"></p>
+    <div class="modal-actions">
+      <button id="castFullscreenBtn" class="btn primary" type="button">Close &amp; go fullscreen</button>
+      <span class="spacer"></span>
+      <button id="castDoneBtn" class="btn" type="button">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= BUZZER ================= -->
+<div id="buzzerModal" class="modal hidden">
+  <div class="modal-card narrow">
+    <div class="modal-head">
+      <div>
+        <h2 class="modal-title">Connect buzzer</h2>
+        <p class="modal-sub">Enter the 4-letter room code from your <strong>zahinarman.github.io/buzzer</strong> host screen</p>
+      </div>
+      <button id="buzzerCloseBtn" class="icon-btn icon-only" type="button" title="Close" aria-label="Close">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div>
+      <label class="field-label" for="buzzerCodeInput">Room code</label>
+      <input id="buzzerCodeInput" class="text-input buzzer-code-input" maxlength="4" placeholder="ABCD" autocomplete="off" autocapitalize="characters">
+    </div>
+    <div id="buzzerStatusBox" class="status-box">Not connected. Keep your buzzer host screen open so any buzz pauses the question automatically.</div>
+    <div class="modal-actions">
+      <button id="buzzerConnectBtn" class="btn primary" type="button">Connect</button>
+      <button id="buzzerDisconnectBtn" class="btn danger hidden" type="button">Disconnect</button>
+      <span class="spacer"></span>
+      <button id="buzzerCancelBtn" class="btn" type="button">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= SECRET SETTINGS ================= -->
+<div id="secretModal" class="modal hidden">
+  <div class="modal-card narrow">
+    <div class="modal-head">
+      <div>
+        <h2 class="modal-title">Host settings</h2>
+        <p class="modal-sub">Hidden controls. Type <strong>secret</strong> anytime to open</p>
+      </div>
+      <button id="secretCloseBtn" class="icon-btn icon-only" type="button" title="Close" aria-label="Close">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <label class="checkline-card">
+      <input id="secretComebackToggle" type="checkbox" checked>
+      <span>Comeback multiplier boosts (2&times; / 5&times; / 10&times;)</span>
+    </label>
+    <div id="secretComebackInfo" class="status-box"></div>
+    <div class="modal-actions">
+      <span class="spacer"></span>
+      <button id="secretDoneBtn" class="btn primary" type="button">Done</button>
+    </div>
+  </div>
+</div>
+
+<script src="mqtt.min.js"></script>
+<script src="js/comeback.js"></script>
+<script src="js/game-store.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
