@@ -264,10 +264,11 @@
   }
 
   /* ============================================================
-     BOARD SWITCH INTRO (7s WAAPI kinetic typography)
+     BOARD SWITCH INTRO (11s: 4s stage curtains + 7s kinetic title)
      ============================================================ */
   const BoardIntro = (function () {
-    const DURATION_MS = 7000;
+    const CURTAIN_MS = 4000;
+    const DURATION_MS = 11000; // 4s curtain opening + 7s kinetic title
     const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
     const EASE_IN_OUT = "cubic-bezier(0.77, 0, 0.175, 1)";
 
@@ -288,6 +289,10 @@
     const catsEl = $("boardIntroCats");
     const progressEl = $("boardIntroProgress");
     const skipBtn = $("boardIntroSkipBtn");
+    const curtainL = $("boardIntroCurtainL");
+    const curtainR = $("boardIntroCurtainR");
+    const valanceEl = $("boardIntroValance");
+    const seamGlowEl = $("boardIntroSeamGlow");
     const stageLightEl = boardIntro ? boardIntro.querySelector(".intro-stage-light") : null;
     const beamAEl = boardIntro ? boardIntro.querySelector(".intro-beam-a") : null;
     const beamBEl = boardIntro ? boardIntro.querySelector(".intro-beam-b") : null;
@@ -327,24 +332,25 @@
         audioGain = master;
 
         const now = audioCtx.currentTime;
-        // Broadcast brass-inspired swelling fanfare synced to letter arrival & lock-in
         const notes = [
-          // Opening pulse
-          { f: 196.0, at: 0.06, dur: 0.55, type: "triangle", vol: 0.055 },
-          { f: 293.66, at: 0.24, dur: 0.55, type: "triangle", vol: 0.05 },
-          // Rising arpeggio as letters fly in
-          { f: 392.0, at: 0.52, dur: 0.42, type: "triangle", vol: 0.055 },
-          { f: 493.88, at: 0.80, dur: 0.42, type: "triangle", vol: 0.055 },
-          { f: 587.33, at: 1.08, dur: 0.52, type: "triangle", vol: 0.06 },
-          // Hero lock-in chord (G major broadcast fanfare)
-          { f: 196.0, at: 1.48, dur: 1.9, type: "sine", vol: 0.07 },
-          { f: 392.0, at: 1.48, dur: 1.8, type: "triangle", vol: 0.06 },
-          { f: 493.88, at: 1.52, dur: 1.75, type: "triangle", vol: 0.048 },
-          { f: 587.33, at: 1.56, dur: 1.75, type: "triangle", vol: 0.05 },
-          { f: 783.99, at: 1.60, dur: 1.85, type: "triangle", vol: 0.055 },
-          // Shimmer accent on specular sweep
-          { f: 987.77, at: 3.85, dur: 0.7, type: "sine", vol: 0.032 },
-          { f: 1174.66, at: 4.02, dur: 0.9, type: "sine", vol: 0.035 }
+          // Curtain anticipation low swell (0.2s -> 3.6s)
+          { f: 146.83, at: 0.25, dur: 1.6, type: "sine", vol: 0.045 },
+          { f: 196.0, at: 1.15, dur: 2.3, type: "triangle", vol: 0.042 },
+          { f: 246.94, at: 1.95, dur: 1.9, type: "sine", vol: 0.038 },
+          { f: 293.66, at: 2.85, dur: 1.35, type: "triangle", vol: 0.048 },
+          // Rising arpeggio as curtains clear and letters arrive (3.85s+)
+          { f: 392.0, at: 3.92, dur: 0.45, type: "triangle", vol: 0.055 },
+          { f: 493.88, at: 4.22, dur: 0.45, type: "triangle", vol: 0.055 },
+          { f: 587.33, at: 4.52, dur: 0.55, type: "triangle", vol: 0.06 },
+          // Hero lock-in broadcast fanfare chord
+          { f: 196.0, at: 4.95, dur: 2.0, type: "sine", vol: 0.072 },
+          { f: 392.0, at: 4.95, dur: 1.9, type: "triangle", vol: 0.06 },
+          { f: 493.88, at: 5.0, dur: 1.85, type: "triangle", vol: 0.048 },
+          { f: 587.33, at: 5.04, dur: 1.85, type: "triangle", vol: 0.05 },
+          { f: 783.99, at: 5.08, dur: 1.95, type: "triangle", vol: 0.056 },
+          // Specular sweep shimmer accent
+          { f: 987.77, at: 7.65, dur: 0.72, type: "sine", vol: 0.032 },
+          { f: 1174.66, at: 7.82, dur: 0.92, type: "sine", vol: 0.036 }
         ];
 
         notes.forEach(n => {
@@ -354,7 +360,7 @@
           osc.type = n.type;
           osc.frequency.setValueAtTime(n.f, t0);
           g.gain.setValueAtTime(0.0001, t0);
-          g.gain.linearRampToValueAtTime(n.vol, t0 + 0.03);
+          g.gain.linearRampToValueAtTime(n.vol, t0 + 0.04);
           g.gain.exponentialRampToValueAtTime(0.0001, t0 + n.dur);
           osc.connect(g).connect(master);
           osc.start(t0);
@@ -463,7 +469,11 @@
       playIntroAudio();
 
       if (reduced) {
-        // Reduced motion: collapse choreography into a clean opacity fade
+        // Reduced motion: hide sliding curtains and fade cleanly
+        if (curtainL) curtainL.style.opacity = "0";
+        if (curtainR) curtainR.style.opacity = "0";
+        if (valanceEl) valanceEl.style.opacity = "0";
+        if (seamGlowEl) seamGlowEl.style.opacity = "0";
         charEls.forEach(el => { el.style.opacity = "1"; });
         catEls.forEach(el => { el.style.opacity = "1"; });
         kickerEl.style.opacity = "1";
@@ -489,108 +499,156 @@
         return;
       }
 
-      // Reset inline opacity overrides from reduced-motion path if any
+      // Reset inline overrides
+      [curtainL, curtainR, valanceEl, seamGlowEl, kickerEl, ruleTopEl, ruleBotEl].forEach(el => {
+        if (el) el.style.opacity = "";
+      });
       charEls.forEach(el => { el.style.opacity = ""; });
       catEls.forEach(el => { el.style.opacity = ""; });
-      kickerEl.style.opacity = "";
-      ruleTopEl.style.opacity = "";
-      ruleBotEl.style.opacity = "";
 
-      // 1. Curtain entrance (0 -> 380ms) and simultaneous finale exit (6520 -> 7000ms)
+      // 1. Stage curtain backdrop entrance (0 -> 350ms) and simultaneous finale exit (10520 -> 11000ms)
       track(boardIntro.animate(
         [
-          { opacity: 0, transform: "scale(1.03)", offset: 0 },
-          { opacity: 1, transform: "scale(1)", offset: 380 / DURATION_MS },
-          { opacity: 1, transform: "scale(1)", offset: 6520 / DURATION_MS },
-          { opacity: 0, transform: "scale(1.03)", offset: 1 }
+          { opacity: 0, offset: 0, easing: EASE_OUT },
+          { opacity: 1, offset: 350 / DURATION_MS },
+          { opacity: 1, offset: 10520 / DURATION_MS, easing: EASE_OUT },
+          { opacity: 0, offset: 1 }
         ],
-        { duration: DURATION_MS, easing: EASE_OUT, fill: "both" }
+        { duration: DURATION_MS, easing: "linear", fill: "both" }
       ));
 
-      // 2. Ambient studio lighting & counter-rotating beams (decoration)
+      // 2. THEATRICAL CURTAINS (0ms -> 4000ms: seam light anticipation -> velvet draw -> valance lift)
+      if (seamGlowEl) {
+        track(seamGlowEl.animate(
+          [
+            { opacity: 0, transform: "scaleY(0.18)", offset: 0, easing: EASE_OUT },
+            { opacity: 0.95, transform: "scaleY(1)", offset: 0.42 },
+            { opacity: 0.85, transform: "scaleY(1)", offset: 0.56, easing: EASE_OUT },
+            { opacity: 0, transform: "scaleY(1.05)", offset: 1 }
+          ],
+          { duration: 1550, delay: 260, easing: "linear", fill: "both" }
+        ));
+      }
+
+      if (curtainL) {
+        track(curtainL.animate(
+          [
+            { transform: "translateX(0%) scaleX(1) skewY(0deg)", opacity: 1, offset: 0, easing: EASE_OUT },
+            { transform: "translateX(-1.4%) scaleX(0.985) skewY(0deg)", opacity: 1, offset: 0.24, easing: EASE_IN_OUT },
+            { transform: "translateX(-104%) scaleX(0.84) skewY(-1.5deg)", opacity: 1, offset: 0.94, easing: EASE_OUT },
+            { transform: "translateX(-106%) scaleX(0.84) skewY(-1.5deg)", opacity: 0, offset: 1 }
+          ],
+          { duration: CURTAIN_MS, delay: 0, easing: "linear", fill: "both" }
+        ));
+      }
+
+      if (curtainR) {
+        track(curtainR.animate(
+          [
+            { transform: "translateX(0%) scaleX(1) skewY(0deg)", opacity: 1, offset: 0, easing: EASE_OUT },
+            { transform: "translateX(1.4%) scaleX(0.985) skewY(0deg)", opacity: 1, offset: 0.24, easing: EASE_IN_OUT },
+            { transform: "translateX(104%) scaleX(0.84) skewY(1.5deg)", opacity: 1, offset: 0.94, easing: EASE_OUT },
+            { transform: "translateX(106%) scaleX(0.84) skewY(1.5deg)", opacity: 0, offset: 1 }
+          ],
+          { duration: CURTAIN_MS, delay: 0, easing: "linear", fill: "both" }
+        ));
+      }
+
+      if (valanceEl) {
+        track(valanceEl.animate(
+          [
+            { transform: "translateY(0%)", opacity: 1, offset: 0 },
+            { transform: "translateY(0%)", opacity: 1, offset: 0.62, easing: EASE_IN_OUT },
+            { transform: "translateY(-118%)", opacity: 0, offset: 1 }
+          ],
+          { duration: CURTAIN_MS, delay: 0, easing: "linear", fill: "both" }
+        ));
+      }
+
+      // 3. Ambient studio lighting & beams awaken behind the parting curtains (1750ms -> 11000ms)
+      const lightDur = DURATION_MS - 1750;
       if (stageLightEl) {
         track(stageLightEl.animate(
           [
-            { opacity: 0, transform: "scale(0.92)", offset: 0 },
-            { opacity: 1, transform: "scale(1)", offset: 0.2 },
-            { opacity: 0.9, transform: "scale(1.06)", offset: 0.88 },
+            { opacity: 0, transform: "scale(0.9)", offset: 0, easing: EASE_OUT },
+            { opacity: 1, transform: "scale(1)", offset: 0.24 },
+            { opacity: 0.9, transform: "scale(1.06)", offset: 0.9, easing: EASE_OUT },
             { opacity: 0, transform: "scale(1.08)", offset: 1 }
           ],
-          { duration: DURATION_MS, easing: "linear", fill: "both" }
+          { duration: lightDur, delay: 1750, easing: "linear", fill: "both" }
         ));
       }
       if (beamAEl) {
         track(beamAEl.animate(
           [
             { opacity: 0, transform: "rotate(0deg)", offset: 0 },
-            { opacity: 0.95, transform: "rotate(12deg)", offset: 0.22 },
-            { opacity: 0.8, transform: "rotate(46deg)", offset: 0.88 },
-            { opacity: 0, transform: "rotate(54deg)", offset: 1 }
+            { opacity: 0.95, transform: "rotate(16deg)", offset: 0.25 },
+            { opacity: 0.8, transform: "rotate(58deg)", offset: 0.9 },
+            { opacity: 0, transform: "rotate(66deg)", offset: 1 }
           ],
-          { duration: DURATION_MS, easing: "linear", fill: "both" }
+          { duration: lightDur, delay: 1750, easing: "linear", fill: "both" }
         ));
       }
       if (beamBEl) {
         track(beamBEl.animate(
           [
             { opacity: 0, transform: "rotate(0deg)", offset: 0 },
-            { opacity: 0.85, transform: "rotate(-9deg)", offset: 0.22 },
-            { opacity: 0.7, transform: "rotate(-34deg)", offset: 0.88 },
-            { opacity: 0, transform: "rotate(-40deg)", offset: 1 }
+            { opacity: 0.85, transform: "rotate(-12deg)", offset: 0.25 },
+            { opacity: 0.7, transform: "rotate(-42deg)", offset: 0.9 },
+            { opacity: 0, transform: "rotate(-48deg)", offset: 1 }
           ],
-          { duration: DURATION_MS, easing: "linear", fill: "both" }
+          { duration: lightDur, delay: 1750, easing: "linear", fill: "both" }
         ));
       }
 
-      // 3. Horizon gold rules (240 -> 920ms in, 6220 -> 6700ms out)
+      // 4. Horizon gold rules overlap final curtain clearing (3550ms -> 10640ms)
       [ruleTopEl, ruleBotEl].forEach((rule, idx) => {
         track(rule.animate(
           [
-            { opacity: 0, transform: "scaleX(0.06)", offset: 0 },
-            { opacity: 1, transform: "scaleX(1)", offset: 0.12 },
-            { opacity: 1, transform: "scaleX(1)", offset: 0.88 },
+            { opacity: 0, transform: "scaleX(0.06)", offset: 0, easing: EASE_OUT },
+            { opacity: 1, transform: "scaleX(1)", offset: 0.11 },
+            { opacity: 1, transform: "scaleX(1)", offset: 0.89, easing: EASE_OUT },
             { opacity: 0, transform: "scaleX(0.2)", offset: 1 }
           ],
-          { duration: 6400, delay: 240 + idx * 90, easing: EASE_OUT, fill: "both" }
+          { duration: 7000, delay: 3550 + idx * 90, easing: "linear", fill: "both" }
         ));
       });
 
-      // 4. Support kicker ("Now playing")
+      // 5. Support kicker ("Now playing")
       track(kickerEl.animate(
         [
-          { opacity: 0, transform: "translateY(14px)", offset: 0 },
+          { opacity: 0, transform: "translateY(14px)", offset: 0, easing: EASE_OUT },
           { opacity: 1, transform: "translateY(0)", offset: 0.08 },
-          { opacity: 1, transform: "translateY(0)", offset: 0.9 },
+          { opacity: 1, transform: "translateY(0)", offset: 0.91, easing: EASE_OUT },
           { opacity: 0, transform: "translateY(-8px)", offset: 1 }
         ],
-        { duration: 6320, delay: 300, easing: EASE_OUT, fill: "both" }
+        { duration: 6950, delay: 3650, easing: "linear", fill: "both" }
       ));
 
-      // 5. Parent Carry: slow broadcast camera push + simultaneous finale zoom-out
+      // 6. Parent Carry: slow broadcast camera push + simultaneous finale zoom-out
       track(lockupEl.animate(
         [
-          { opacity: 1, transform: "scale(0.96)", offset: 0 },
-          { opacity: 1, transform: "scale(1.045)", offset: 0.88 },
+          { opacity: 1, transform: "scale(0.96)", offset: 0, easing: "linear" },
+          { opacity: 1, transform: "scale(1.045)", offset: 0.89, easing: EASE_OUT },
           { opacity: 0, transform: "scale(1.11)", offset: 1 }
         ],
-        { duration: 6460, delay: 420, easing: EASE_IN_OUT, fill: "both" }
+        { duration: 7040, delay: 3840, easing: "linear", fill: "both" }
       ));
 
-      // 6. LEAD: Per-letter kinetic choreography (non-uniform eased arrival -> kinetic wave -> settle ripple)
+      // 7. LEAD: Per-letter kinetic choreography (starts at 3920ms as curtains clear)
       const count = charEls.length;
       const arrivalBudget = Math.min(1100, Math.max(360, count * 50));
       const waveBudget = Math.min(920, Math.max(340, count * 40));
 
       charEls.forEach((el, i) => {
         const t = count > 1 ? i / (count - 1) : 0;
-        // Eased non-uniform delay (fast start, organic deceleration into the tail)
-        const arriveDelay = 460 + Math.round(Math.pow(t, 0.78) * arrivalBudget);
+        const arriveDelay = 3920 + Math.round(Math.pow(t, 0.78) * arrivalBudget);
         const fromBelow = i % 2 === 0;
         const startY = fromBelow ? 46 : -36;
         const startRotX = fromBelow ? -42 : 36;
         const startRotZ = fromBelow ? -4.5 : 4.5;
 
-        // Phase A: Kinetic 3D arrival (composite transform + opacity only; never scale(0))
+        // Phase A: Kinetic 3D arrival (composite transform + opacity only)
         track(el.animate(
           [
             {
@@ -605,60 +663,60 @@
           { duration: 640, delay: arriveDelay, easing: EASE_OUT, fill: "both" }
         ));
 
-        // Phase B: Living kinetic wave (2450ms -> ~4050ms)
-        const waveDelay = 2450 + Math.round(Math.pow(t, 0.85) * waveBudget);
+        // Phase B: Living kinetic wave (6150ms -> ~7850ms)
+        const waveDelay = 6150 + Math.round(Math.pow(t, 0.85) * waveBudget);
         track(el.animate(
           [
-            { transform: "translateY(0) rotateZ(0deg) scale(1)", offset: 0 },
-            { transform: "translateY(-15px) rotateZ(-2.6deg) scale(1.09)", offset: 0.42 },
-            { transform: "translateY(3px) rotateZ(1deg) scale(0.99)", offset: 0.76 },
+            { transform: "translateY(0) rotateZ(0deg) scale(1)", offset: 0, easing: EASE_IN_OUT },
+            { transform: "translateY(-15px) rotateZ(-2.6deg) scale(1.09)", offset: 0.42, easing: EASE_IN_OUT },
+            { transform: "translateY(3px) rotateZ(1deg) scale(0.99)", offset: 0.76, easing: EASE_OUT },
             { transform: "translateY(0) rotateZ(0deg) scale(1)", offset: 1 }
           ],
-          { duration: 740, delay: waveDelay, easing: EASE_IN_OUT, fill: "none" }
+          { duration: 740, delay: waveDelay, easing: "linear", fill: "none" }
         ));
 
-        // Phase C: Reverse settle shimmer (4820ms -> ~6050ms)
+        // Phase C: Reverse settle shimmer (8650ms -> ~9950ms)
         const revT = 1 - t;
-        const shimmerDelay = 4820 + Math.round(Math.pow(revT, 0.85) * Math.min(720, waveBudget));
+        const shimmerDelay = 8650 + Math.round(Math.pow(revT, 0.85) * Math.min(720, waveBudget));
         track(el.animate(
           [
-            { transform: "translateY(0) scale(1)", offset: 0 },
-            { transform: "translateY(-8px) scale(1.05)", offset: 0.45 },
+            { transform: "translateY(0) scale(1)", offset: 0, easing: EASE_IN_OUT },
+            { transform: "translateY(-8px) scale(1.05)", offset: 0.45, easing: EASE_IN_OUT },
             { transform: "translateY(0) scale(1)", offset: 1 }
           ],
-          { duration: 560, delay: shimmerDelay, easing: EASE_IN_OUT, fill: "none" }
+          { duration: 560, delay: shimmerDelay, easing: "linear", fill: "none" }
         ));
       });
 
-      // 7. Specular gold light sweep across locked-up lettering (3750 -> 4900ms)
+      // 8. Specular gold light sweep across locked-up lettering (7550 -> 8700ms)
       if (sheenEl) {
         track(sheenEl.animate(
           [
-            { opacity: 0, transform: "translateX(-125%)", offset: 0 },
-            { opacity: 1, transform: "translateX(-25%)", offset: 0.35 },
-            { opacity: 1, transform: "translateX(35%)", offset: 0.65 },
+            { opacity: 0, transform: "translateX(-125%)", offset: 0, easing: EASE_IN_OUT },
+            { opacity: 1, transform: "translateX(-25%)", offset: 0.35, easing: "linear" },
+            { opacity: 1, transform: "translateX(35%)", offset: 0.65, easing: EASE_IN_OUT },
             { opacity: 0, transform: "translateX(125%)", offset: 1 }
           ],
-          { duration: 1150, delay: 3750, easing: EASE_IN_OUT, fill: "both" }
+          { duration: 1150, delay: 7550, easing: "linear", fill: "both" }
         ));
       }
 
-      // 8. Support: Category strip overlaps the tail of letter arrival, exits together at finale
+      // 9. Support: Category strip overlaps tail of letter arrival, exits together at finale
       const catOffsets = [0, 75, 140, 195, 240, 275];
       catEls.forEach((chip, i) => {
-        const delay = 1850 + (catOffsets[i] || 275);
+        const delay = 5450 + (catOffsets[i] || 275);
         track(chip.animate(
           [
-            { opacity: 0, transform: "translateY(14px)", offset: 0 },
+            { opacity: 0, transform: "translateY(14px)", offset: 0, easing: EASE_OUT },
             { opacity: 1, transform: "translateY(0)", offset: 0.1 },
-            { opacity: 1, transform: "translateY(0)", offset: 0.89 },
+            { opacity: 1, transform: "translateY(0)", offset: 0.89, easing: EASE_OUT },
             { opacity: 0, transform: "translateY(8px)", offset: 1 }
           ],
-          { duration: 4820 - (catOffsets[i] || 275), delay: delay, easing: EASE_OUT, fill: "both" }
+          { duration: 5220 - (catOffsets[i] || 275), delay: delay, easing: "linear", fill: "both" }
         ));
       });
 
-      // 9. Linear 7s progress indicator
+      // 10. Linear 11s progress indicator
       if (progressEl) {
         track(progressEl.animate(
           [{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }],
@@ -814,6 +872,7 @@
     readTeamInputs();
     store.startGame(titleInput.value, setupTeams.map(t => t.name));
     showBoard();
+    BoardIntro.play(store.getActiveBoard());
   });
 
   $("editBtn").addEventListener("click", startEditing);
