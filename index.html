@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Trivia Show — Broadcast-Style Jeopardy Host Board</title>
-<meta name="description" content="A single-screen, offline-ready Jeopardy-style trivia host board with visual editing, multi-board backups, 30s countdown clock, and MQTT buzzer sync.">
+<meta name="description" content="A single-screen browser-based Jeopardy-style trivia host board with visual editing, multi-board backups, 30s countdown clock, and MQTT buzzer sync.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Domine:wght@700&family=Inter:wght@400;500;600&family=Oswald:wght@600;700&display=swap" rel="stylesheet">
@@ -568,7 +568,7 @@
       <a href="https://github.com/ChilbarChills/trivia-show" target="_blank" rel="noopener">GitHub</a>
     </nav>
     <div class="nav-actions">
-      <a class="btn primary small" href="./trivia-show.html">Play now</a>
+      <a class="btn primary small" href="./trivia-show.html">Play online</a>
     </div>
   </div>
 </header>
@@ -579,22 +579,18 @@
       <div>
         <h1 class="hero-title">Host a real trivia night from one screen</h1>
         <p class="hero-sub">
-          An offline-ready Jeopardy-style host board built for living-room TVs and game nights. Edit clues visually, track scores, sync phone buzzers, and cast to any TV with zero setup.
+          A browser-based Jeopardy-style host board built for living-room TVs and game nights. Edit clues visually, track scores, sync phone buzzers, and cast to any TV with zero setup.
         </p>
         <div class="hero-actions">
           <a class="btn primary" href="./trivia-show.html">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>
-            <span>Play in browser</span>
-          </a>
-          <a id="heroDownloadBtn" class="btn" href="https://github.com/ChilbarChills/trivia-show/releases/latest">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            <span id="heroDownloadLabel">Download v1.0.0</span>
+            <span>Play online</span>
           </a>
         </div>
         <div class="hero-meta">
-          <span>Runs offline from disk</span>
+          <span>Runs right in your browser</span>
           <span>No account or paywall</span>
-          <span>Auto-saves in browser</span>
+          <span>Auto-saves locally</span>
         </div>
       </div>
 
@@ -738,16 +734,16 @@
             <li>Official Jeopardy-inspired royal-blue studio UI with Oswald &amp; Domine typography</li>
             <li>Grouped Host Menu for boards, devices, backups, and round resets</li>
             <li>Smooth letter-by-letter clue reveal, 30s countdown clock, and MQTT buzzer sync</li>
-            <li>Modular offline architecture — unzip and double-click <code>trivia-show.html</code></li>
+            <li>Instant browser play with automatic local save and JSON board backups</li>
           </ul>
         </div>
         <div class="release-actions">
-          <a id="releaseZipBtn" class="btn primary" href="https://github.com/ChilbarChills/trivia-show/releases/latest">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            <span>Download offline ZIP</span>
+          <a class="btn primary" href="./trivia-show.html">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+            <span>Play online</span>
           </a>
-          <a class="btn" href="https://github.com/ChilbarChills/trivia-show/releases" target="_blank" rel="noopener">
-            <span>View all GitHub Releases</span>
+          <a id="releaseNotesBtn" class="btn" href="https://github.com/ChilbarChills/trivia-show/releases" target="_blank" rel="noopener">
+            <span>View release notes on GitHub</span>
           </a>
           <p class="release-sub">Open source &middot; Hosted on GitHub Pages</p>
         </div>
@@ -760,7 +756,7 @@
   <div class="container footer-inner">
     <span>Trivia Show &middot; Built for game night</span>
     <div class="footer-links">
-      <a href="./trivia-show.html">Play now</a>
+      <a href="./trivia-show.html">Play online</a>
       <a href="https://github.com/ChilbarChills/trivia-show/releases" target="_blank" rel="noopener">Releases</a>
       <a href="https://github.com/ChilbarChills/trivia-show" target="_blank" rel="noopener">Source on GitHub</a>
     </div>
@@ -775,18 +771,10 @@
         if (!rel || !rel.tag_name) return;
         var tagEl = document.getElementById("releaseTag");
         var titleEl = document.getElementById("releaseTitle");
-        var heroLabel = document.getElementById("heroDownloadLabel");
-        var heroBtn = document.getElementById("heroDownloadBtn");
-        var zipBtn = document.getElementById("releaseZipBtn");
-        var zipAsset = Array.isArray(rel.assets)
-          ? rel.assets.find(function (a) { return /\.zip$/i.test(a.name); })
-          : null;
-        var url = (zipAsset && zipAsset.browser_download_url) || rel.html_url;
+        var notesBtn = document.getElementById("releaseNotesBtn");
         if (tagEl) tagEl.textContent = rel.tag_name + " \u00B7 Latest release";
         if (titleEl && rel.name) titleEl.textContent = rel.name;
-        if (heroLabel) heroLabel.textContent = "Download " + rel.tag_name;
-        if (heroBtn && url) heroBtn.href = url;
-        if (zipBtn && url) zipBtn.href = url;
+        if (notesBtn && rel.html_url) notesBtn.href = rel.html_url;
       })
       .catch(function () {});
   })();
