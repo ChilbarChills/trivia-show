@@ -45,6 +45,7 @@
   const clueScreen  = $("clueScreen");
   const wagerScreen = $("wagerScreen");
   const doubleSplash = $("doubleSplash");
+  const boardIntro  = $("boardIntro");
 
   const titleInput = $("titleInput");
   const teamList   = $("teamList");
@@ -262,8 +263,436 @@
     }
   }
 
+  /* ============================================================
+     BOARD SWITCH INTRO (7s WAAPI kinetic typography)
+     ============================================================ */
+  const BoardIntro = (function () {
+    const DURATION_MS = 7000;
+    const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
+    const EASE_IN_OUT = "cubic-bezier(0.77, 0, 0.175, 1)";
+
+    let active = false;
+    let exiting = false;
+    let anims = [];
+    let endTimer = null;
+    let exitAnim = null;
+    let audioGain = null;
+    let audioOscs = [];
+
+    const titleEl = $("boardIntroTitle");
+    const lockupEl = $("boardIntroLockup");
+    const kickerEl = $("boardIntroKicker");
+    const ruleTopEl = $("boardIntroRuleTop");
+    const ruleBotEl = $("boardIntroRuleBot");
+    const sheenEl = $("boardIntroSheen");
+    const catsEl = $("boardIntroCats");
+    const progressEl = $("boardIntroProgress");
+    const skipBtn = $("boardIntroSkipBtn");
+    const stageLightEl = boardIntro ? boardIntro.querySelector(".intro-stage-light") : null;
+    const beamAEl = boardIntro ? boardIntro.querySelector(".intro-beam-a") : null;
+    const beamBEl = boardIntro ? boardIntro.querySelector(".intro-beam-b") : null;
+
+    function track(anim) {
+      if (anim) anims.push(anim);
+      return anim;
+    }
+
+    function stopIntroAudio(immediate) {
+      if (audioGain && audioCtx) {
+        try {
+          const now = audioCtx.currentTime;
+          audioGain.gain.cancelScheduledValues(now);
+          audioGain.gain.setValueAtTime(Math.max(0.0001, audioGain.gain.value), now);
+          audioGain.gain.exponentialRampToValueAtTime(0.0001, now + (immediate ? 0.02 : 0.06));
+        } catch (err) {}
+      }
+      const oscs = audioOscs;
+      audioOscs = [];
+      audioGain = null;
+      setTimeout(() => {
+        oscs.forEach(o => { try { o.stop(); } catch (err) {} });
+      }, immediate ? 40 : 100);
+    }
+
+    function playIntroAudio() {
+      stopIntroAudio(true);
+      if (!store.getState().sound) return;
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+
+        const master = audioCtx.createGain();
+        master.gain.setValueAtTime(0.9, audioCtx.currentTime);
+        master.connect(audioCtx.destination);
+        audioGain = master;
+
+        const now = audioCtx.currentTime;
+        // Broadcast brass-inspired swelling fanfare synced to letter arrival & lock-in
+        const notes = [
+          // Opening pulse
+          { f: 196.0, at: 0.06, dur: 0.55, type: "triangle", vol: 0.055 },
+          { f: 293.66, at: 0.24, dur: 0.55, type: "triangle", vol: 0.05 },
+          // Rising arpeggio as letters fly in
+          { f: 392.0, at: 0.52, dur: 0.42, type: "triangle", vol: 0.055 },
+          { f: 493.88, at: 0.80, dur: 0.42, type: "triangle", vol: 0.055 },
+          { f: 587.33, at: 1.08, dur: 0.52, type: "triangle", vol: 0.06 },
+          // Hero lock-in chord (G major broadcast fanfare)
+          { f: 196.0, at: 1.48, dur: 1.9, type: "sine", vol: 0.07 },
+          { f: 392.0, at: 1.48, dur: 1.8, type: "triangle", vol: 0.06 },
+          { f: 493.88, at: 1.52, dur: 1.75, type: "triangle", vol: 0.048 },
+          { f: 587.33, at: 1.56, dur: 1.75, type: "triangle", vol: 0.05 },
+          { f: 783.99, at: 1.60, dur: 1.85, type: "triangle", vol: 0.055 },
+          // Shimmer accent on specular sweep
+          { f: 987.77, at: 3.85, dur: 0.7, type: "sine", vol: 0.032 },
+          { f: 1174.66, at: 4.02, dur: 0.9, type: "sine", vol: 0.035 }
+        ];
+
+        notes.forEach(n => {
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          const t0 = now + n.at;
+          osc.type = n.type;
+          osc.frequency.setValueAtTime(n.f, t0);
+          g.gain.setValueAtTime(0.0001, t0);
+          g.gain.linearRampToValueAtTime(n.vol, t0 + 0.03);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + n.dur);
+          osc.connect(g).connect(master);
+          osc.start(t0);
+          osc.stop(t0 + n.dur + 0.04);
+          audioOscs.push(osc);
+        });
+      } catch (err) {}
+    }
+
+    function cancelAll() {
+      if (endTimer !== null) {
+        clearTimeout(endTimer);
+        endTimer = null;
+      }
+      if (exitAnim) {
+        try { exitAnim.cancel(); } catch (err) {}
+        exitAnim = null;
+      }
+      anims.forEach(a => { try { a.cancel(); } catch (err) {} });
+      anims = [];
+    }
+
+    function hardClose() {
+      cancelAll();
+      stopIntroAudio(true);
+      active = false;
+      exiting = false;
+      if (boardIntro) {
+        boardIntro.classList.add("hidden");
+        boardIntro.style.opacity = "";
+        boardIntro.style.transform = "";
+      }
+    }
+
+    function skip() {
+      if (!active || exiting || !boardIntro) return;
+      exiting = true;
+      if (endTimer !== null) {
+        clearTimeout(endTimer);
+        endTimer = null;
+      }
+      stopIntroAudio(false);
+
+      const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      exitAnim = boardIntro.animate(
+        reduced
+          ? [{ opacity: 1 }, { opacity: 0 }]
+          : [
+              { opacity: 1, transform: "scale(1)" },
+              { opacity: 0, transform: "scale(1.03)" }
+            ],
+        { duration: 180, easing: EASE_OUT, fill: "forwards" }
+      );
+      exitAnim.onfinish = () => hardClose();
+      exitAnim.oncancel = () => { exiting = false; };
+    }
+
+    function play(boardObj) {
+      if (!boardIntro || !titleEl || !boardObj) return;
+      hardClose();
+
+      const rawName = (boardObj.name && String(boardObj.name).trim()) ||
+        (boardObj.game && boardObj.game.title && String(boardObj.game.title).trim()) ||
+        "Trivia Show";
+      const categories = (boardObj.game && Array.isArray(boardObj.game.categories))
+        ? boardObj.game.categories.map(c => (c && c.name ? String(c.name).trim() : "")).filter(Boolean).slice(0, 6)
+        : [];
+
+      // Size title gracefully for long names
+      titleEl.classList.toggle("is-long", rawName.length > 20 && rawName.length <= 34);
+      titleEl.classList.toggle("is-very-long", rawName.length > 34);
+
+      // Build word-safe grapheme spans
+      titleEl.innerHTML = "";
+      const charEls = [];
+      const words = rawName.split(/\s+/).filter(Boolean);
+      words.forEach(word => {
+        const wordSpan = document.createElement("span");
+        wordSpan.className = "intro-word";
+        Array.from(word).forEach(ch => {
+          const chSpan = document.createElement("span");
+          chSpan.className = "intro-char";
+          chSpan.textContent = ch;
+          wordSpan.appendChild(chSpan);
+          charEls.push(chSpan);
+        });
+        titleEl.appendChild(wordSpan);
+      });
+
+      // Build category preview strip
+      catsEl.innerHTML = "";
+      const catEls = [];
+      categories.forEach(name => {
+        const chip = document.createElement("span");
+        chip.className = "intro-cat-item";
+        chip.textContent = name;
+        catsEl.appendChild(chip);
+        catEls.push(chip);
+      });
+
+      active = true;
+      exiting = false;
+      boardIntro.classList.remove("hidden");
+
+      const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      playIntroAudio();
+
+      if (reduced) {
+        // Reduced motion: collapse choreography into a clean opacity fade
+        charEls.forEach(el => { el.style.opacity = "1"; });
+        catEls.forEach(el => { el.style.opacity = "1"; });
+        kickerEl.style.opacity = "1";
+        ruleTopEl.style.opacity = "1";
+        ruleBotEl.style.opacity = "1";
+
+        track(boardIntro.animate(
+          [
+            { opacity: 0, offset: 0 },
+            { opacity: 1, offset: 0.06 },
+            { opacity: 1, offset: 0.92 },
+            { opacity: 0, offset: 1 }
+          ],
+          { duration: DURATION_MS, easing: "ease", fill: "both" }
+        ));
+        if (progressEl) {
+          track(progressEl.animate(
+            [{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }],
+            { duration: DURATION_MS, easing: "linear", fill: "both" }
+          ));
+        }
+        endTimer = setTimeout(() => hardClose(), DURATION_MS);
+        return;
+      }
+
+      // Reset inline opacity overrides from reduced-motion path if any
+      charEls.forEach(el => { el.style.opacity = ""; });
+      catEls.forEach(el => { el.style.opacity = ""; });
+      kickerEl.style.opacity = "";
+      ruleTopEl.style.opacity = "";
+      ruleBotEl.style.opacity = "";
+
+      // 1. Curtain entrance (0 -> 380ms) and simultaneous finale exit (6520 -> 7000ms)
+      track(boardIntro.animate(
+        [
+          { opacity: 0, transform: "scale(1.03)", offset: 0 },
+          { opacity: 1, transform: "scale(1)", offset: 380 / DURATION_MS },
+          { opacity: 1, transform: "scale(1)", offset: 6520 / DURATION_MS },
+          { opacity: 0, transform: "scale(1.03)", offset: 1 }
+        ],
+        { duration: DURATION_MS, easing: EASE_OUT, fill: "both" }
+      ));
+
+      // 2. Ambient studio lighting & counter-rotating beams (decoration)
+      if (stageLightEl) {
+        track(stageLightEl.animate(
+          [
+            { opacity: 0, transform: "scale(0.92)", offset: 0 },
+            { opacity: 1, transform: "scale(1)", offset: 0.2 },
+            { opacity: 0.9, transform: "scale(1.06)", offset: 0.88 },
+            { opacity: 0, transform: "scale(1.08)", offset: 1 }
+          ],
+          { duration: DURATION_MS, easing: "linear", fill: "both" }
+        ));
+      }
+      if (beamAEl) {
+        track(beamAEl.animate(
+          [
+            { opacity: 0, transform: "rotate(0deg)", offset: 0 },
+            { opacity: 0.95, transform: "rotate(12deg)", offset: 0.22 },
+            { opacity: 0.8, transform: "rotate(46deg)", offset: 0.88 },
+            { opacity: 0, transform: "rotate(54deg)", offset: 1 }
+          ],
+          { duration: DURATION_MS, easing: "linear", fill: "both" }
+        ));
+      }
+      if (beamBEl) {
+        track(beamBEl.animate(
+          [
+            { opacity: 0, transform: "rotate(0deg)", offset: 0 },
+            { opacity: 0.85, transform: "rotate(-9deg)", offset: 0.22 },
+            { opacity: 0.7, transform: "rotate(-34deg)", offset: 0.88 },
+            { opacity: 0, transform: "rotate(-40deg)", offset: 1 }
+          ],
+          { duration: DURATION_MS, easing: "linear", fill: "both" }
+        ));
+      }
+
+      // 3. Horizon gold rules (240 -> 920ms in, 6220 -> 6700ms out)
+      [ruleTopEl, ruleBotEl].forEach((rule, idx) => {
+        track(rule.animate(
+          [
+            { opacity: 0, transform: "scaleX(0.06)", offset: 0 },
+            { opacity: 1, transform: "scaleX(1)", offset: 0.12 },
+            { opacity: 1, transform: "scaleX(1)", offset: 0.88 },
+            { opacity: 0, transform: "scaleX(0.2)", offset: 1 }
+          ],
+          { duration: 6400, delay: 240 + idx * 90, easing: EASE_OUT, fill: "both" }
+        ));
+      });
+
+      // 4. Support kicker ("Now playing")
+      track(kickerEl.animate(
+        [
+          { opacity: 0, transform: "translateY(14px)", offset: 0 },
+          { opacity: 1, transform: "translateY(0)", offset: 0.08 },
+          { opacity: 1, transform: "translateY(0)", offset: 0.9 },
+          { opacity: 0, transform: "translateY(-8px)", offset: 1 }
+        ],
+        { duration: 6320, delay: 300, easing: EASE_OUT, fill: "both" }
+      ));
+
+      // 5. Parent Carry: slow broadcast camera push + simultaneous finale zoom-out
+      track(lockupEl.animate(
+        [
+          { opacity: 1, transform: "scale(0.96)", offset: 0 },
+          { opacity: 1, transform: "scale(1.045)", offset: 0.88 },
+          { opacity: 0, transform: "scale(1.11)", offset: 1 }
+        ],
+        { duration: 6460, delay: 420, easing: EASE_IN_OUT, fill: "both" }
+      ));
+
+      // 6. LEAD: Per-letter kinetic choreography (non-uniform eased arrival -> kinetic wave -> settle ripple)
+      const count = charEls.length;
+      const arrivalBudget = Math.min(1100, Math.max(360, count * 50));
+      const waveBudget = Math.min(920, Math.max(340, count * 40));
+
+      charEls.forEach((el, i) => {
+        const t = count > 1 ? i / (count - 1) : 0;
+        // Eased non-uniform delay (fast start, organic deceleration into the tail)
+        const arriveDelay = 460 + Math.round(Math.pow(t, 0.78) * arrivalBudget);
+        const fromBelow = i % 2 === 0;
+        const startY = fromBelow ? 46 : -36;
+        const startRotX = fromBelow ? -42 : 36;
+        const startRotZ = fromBelow ? -4.5 : 4.5;
+
+        // Phase A: Kinetic 3D arrival (composite transform + opacity only; never scale(0))
+        track(el.animate(
+          [
+            {
+              opacity: 0,
+              transform: `translateY(${startY}px) rotateX(${startRotX}deg) rotateZ(${startRotZ}deg) scale(1.16)`
+            },
+            {
+              opacity: 1,
+              transform: "translateY(0) rotateX(0deg) rotateZ(0deg) scale(1)"
+            }
+          ],
+          { duration: 640, delay: arriveDelay, easing: EASE_OUT, fill: "both" }
+        ));
+
+        // Phase B: Living kinetic wave (2450ms -> ~4050ms)
+        const waveDelay = 2450 + Math.round(Math.pow(t, 0.85) * waveBudget);
+        track(el.animate(
+          [
+            { transform: "translateY(0) rotateZ(0deg) scale(1)", offset: 0 },
+            { transform: "translateY(-15px) rotateZ(-2.6deg) scale(1.09)", offset: 0.42 },
+            { transform: "translateY(3px) rotateZ(1deg) scale(0.99)", offset: 0.76 },
+            { transform: "translateY(0) rotateZ(0deg) scale(1)", offset: 1 }
+          ],
+          { duration: 740, delay: waveDelay, easing: EASE_IN_OUT, fill: "none" }
+        ));
+
+        // Phase C: Reverse settle shimmer (4820ms -> ~6050ms)
+        const revT = 1 - t;
+        const shimmerDelay = 4820 + Math.round(Math.pow(revT, 0.85) * Math.min(720, waveBudget));
+        track(el.animate(
+          [
+            { transform: "translateY(0) scale(1)", offset: 0 },
+            { transform: "translateY(-8px) scale(1.05)", offset: 0.45 },
+            { transform: "translateY(0) scale(1)", offset: 1 }
+          ],
+          { duration: 560, delay: shimmerDelay, easing: EASE_IN_OUT, fill: "none" }
+        ));
+      });
+
+      // 7. Specular gold light sweep across locked-up lettering (3750 -> 4900ms)
+      if (sheenEl) {
+        track(sheenEl.animate(
+          [
+            { opacity: 0, transform: "translateX(-125%)", offset: 0 },
+            { opacity: 1, transform: "translateX(-25%)", offset: 0.35 },
+            { opacity: 1, transform: "translateX(35%)", offset: 0.65 },
+            { opacity: 0, transform: "translateX(125%)", offset: 1 }
+          ],
+          { duration: 1150, delay: 3750, easing: EASE_IN_OUT, fill: "both" }
+        ));
+      }
+
+      // 8. Support: Category strip overlaps the tail of letter arrival, exits together at finale
+      const catOffsets = [0, 75, 140, 195, 240, 275];
+      catEls.forEach((chip, i) => {
+        const delay = 1850 + (catOffsets[i] || 275);
+        track(chip.animate(
+          [
+            { opacity: 0, transform: "translateY(14px)", offset: 0 },
+            { opacity: 1, transform: "translateY(0)", offset: 0.1 },
+            { opacity: 1, transform: "translateY(0)", offset: 0.89 },
+            { opacity: 0, transform: "translateY(8px)", offset: 1 }
+          ],
+          { duration: 4820 - (catOffsets[i] || 275), delay: delay, easing: EASE_OUT, fill: "both" }
+        ));
+      });
+
+      // 9. Linear 7s progress indicator
+      if (progressEl) {
+        track(progressEl.animate(
+          [{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }],
+          { duration: DURATION_MS, easing: "linear", fill: "both" }
+        ));
+      }
+
+      endTimer = setTimeout(() => hardClose(), DURATION_MS);
+    }
+
+    if (boardIntro) {
+      boardIntro.addEventListener("click", skip);
+    }
+    if (skipBtn) {
+      skipBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        skip();
+      });
+    }
+
+    return {
+      play: play,
+      skip: skip,
+      isOpen: function () { return active; }
+    };
+  })();
+
   function switchBoard(boardId) {
-    if (store.switchBoard(boardId)) syncActiveBoardUI();
+    if (store.switchBoard(boardId)) {
+      syncActiveBoardUI();
+      if (!editing) {
+        BoardIntro.play(store.getActiveBoard());
+      }
+    }
   }
 
   function addNewBoard() {
@@ -294,8 +723,14 @@
     if (store.deleteActiveBoard()) syncActiveBoardUI();
   }
 
-  $("boardSelect").addEventListener("change", (e) => switchBoard(e.target.value));
-  $("setupBoardSelect").addEventListener("change", (e) => switchBoard(e.target.value));
+  $("boardSelect").addEventListener("change", (e) => {
+    e.target.blur();
+    switchBoard(e.target.value);
+  });
+  $("setupBoardSelect").addEventListener("change", (e) => {
+    e.target.blur();
+    switchBoard(e.target.value);
+  });
   $("addBoardBtn").addEventListener("click", addNewBoard);
   $("setupAddBoardBtn").addEventListener("click", addNewBoard);
   $("renameBoardBtn").addEventListener("click", renameActiveBoard);
@@ -589,7 +1024,7 @@
     text: "",
     chars: [],
     index: 0,
-    speedMs: 28,
+    speedMs: 200, // ~60 WPM (5 chars/word => 300 chars/min => 200ms/char)
     active: false,
     paused: false,
     pauseReason: "",
@@ -677,8 +1112,8 @@
 
     const ch = item.ch;
     let delay = tw.speedMs;
-    if (ch === "." || ch === "?" || ch === "!") delay = Math.round(tw.speedMs * 6);
-    else if (ch === "," || ch === ";" || ch === ":" || ch === "\u2014") delay = Math.round(tw.speedMs * 3.5);
+    if (ch === "." || ch === "?" || ch === "!") delay = Math.round(tw.speedMs * 2);
+    else if (ch === "," || ch === ";" || ch === ":" || ch === "\u2014") delay = Math.round(tw.speedMs * 1.4);
 
     tw.timer = setTimeout(twStep, delay);
   }
@@ -785,8 +1220,15 @@
     },
     setSpeed(ms) {
       const n = Number(ms);
-      if (Number.isFinite(n) && n >= 10 && n <= 1000) tw.speedMs = n;
+      if (Number.isFinite(n) && n >= 10 && n <= 2000) tw.speedMs = n;
       return tw.speedMs;
+    },
+    setWpm(wpm) {
+      const w = Number(wpm);
+      if (Number.isFinite(w) && w >= 6 && w <= 1200) {
+        tw.speedMs = Math.round(60000 / (w * 5));
+      }
+      return Math.round(60000 / (tw.speedMs * 5));
     },
     getState() {
       return twSnapshot();
@@ -1894,6 +2336,15 @@
   });
 
   document.addEventListener("keydown", (event) => {
+    // Allow Space or Esc to skip the 7s board intro immediately from anywhere
+    if (BoardIntro.isOpen()) {
+      if (event.code === "Space" || event.key === " " || event.key === "Escape") {
+        event.preventDefault();
+        BoardIntro.skip();
+      }
+      return;
+    }
+
     const tag = event.target && event.target.tagName ? event.target.tagName.toUpperCase() : "";
     const isTypingField = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (event.target && event.target.isContentEditable);
     if (!isTypingField && !event.ctrlKey && !event.metaKey && !event.altKey && event.key && event.key.length === 1) {
