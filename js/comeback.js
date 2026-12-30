@@ -9,7 +9,7 @@
 
     // Eligible tile value caps
     tenXOnlyValue: 100,
-    fiveXMaxValue: 300,
+    fiveXMaxValue: 200,
     twoXMaxValue: Infinity,
 
     // Max times each dynamic multiplier can trigger per board
@@ -22,15 +22,15 @@
     // gap exceeds remaining base points, add endgameBonusChance to eligible rolls
     endgameTiles: 3,
     endgameMinGap: 1500,
-    endgameBonusChance: 0.25,
+    endgameBonusChance: 0.125,
 
     // Score-gap tiers (gap = max team score - min team score), checked top-down
     tiers: [
-      { name: "Massive (4000+)",    minGap: 4000, chance10x: 0.70, chance5x: 0.75, chance2x: 0.75 },
-      { name: "Huge (3000-3999)",   minGap: 3000, chance10x: 0.50, chance5x: 0.55, chance2x: 0.55 },
-      { name: "Big (2000-2999)",    minGap: 2000, chance10x: 0.30, chance5x: 0.35, chance2x: 0.40 },
-      { name: "Medium (1000-1999)", minGap: 1000, chance10x: 0.00, chance5x: 0.25, chance2x: 0.35 },
-      { name: "Close (<1000)",      minGap: 0,    chance10x: 0.00, chance5x: 0.00, chance2x: 0.30 }
+      { name: "Massive (4000+)",    minGap: 4000, chance10x: 0.35, chance5x: 0.375, chance2x: 0.375 },
+      { name: "Huge (3000-3999)",   minGap: 3000, chance10x: 0.25, chance5x: 0.275, chance2x: 0.275 },
+      { name: "Big (2000-2999)",    minGap: 2000, chance10x: 0.15, chance5x: 0.175, chance2x: 0.20 },
+      { name: "Medium (1000-1999)", minGap: 1000, chance10x: 0.00, chance5x: 0.125, chance2x: 0.175 },
+      { name: "Close (<1000)",      minGap: 0,    chance10x: 0.00, chance5x: 0.00,  chance2x: 0.15 }
     ]
   };
 
@@ -160,7 +160,7 @@
       if (rng() < Math.min(0.95, tier.chance10x + bonus)) chosen = 10;
     }
 
-    // 2) Try 5x (strictly <= $300 tiles)
+    // 2) Try 5x (strictly <= $200 tiles)
     if (
       chosen === 1 &&
       canBigBoost &&
