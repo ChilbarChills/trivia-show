@@ -291,7 +291,7 @@
 
   function syncActiveBoardUI() {
     const b = store.getActiveBoard();
-    const title = (b && b.game && b.game.title) || (b && b.name) || "Trivia Show";
+    const title = (b && b.game && b.game.title) || (b && b.name) || "Jeopardy Show";
     renderBoardSelectors();
     if (!setupScreen.classList.contains("hidden")) {
       titleInput.value = title;
@@ -462,7 +462,7 @@
 
       const rawName = (boardObj.name && String(boardObj.name).trim()) ||
         (boardObj.game && boardObj.game.title && String(boardObj.game.title).trim()) ||
-        "Trivia Show";
+        "Jeopardy Show";
       const categories = (boardObj.game && Array.isArray(boardObj.game.categories))
         ? boardObj.game.categories.map(c => (c && c.name ? String(c.name).trim() : "")).filter(Boolean).slice(0, 6)
         : [];
@@ -848,7 +848,7 @@
     boardScreen.classList.add("hidden");
     clueScreen.classList.add("hidden");
     wagerScreen.classList.add("hidden");
-    titleInput.value = store.getGame().title || "Trivia Show";
+    titleInput.value = store.getGame().title || "Jeopardy Show";
     renderBoardSelectors();
     renderTeamInputs(store.getState().teams);
     setTimeout(() => titleInput.focus(), 40);
@@ -925,7 +925,7 @@
     boardScreen.classList.remove("hidden");
     boardScreen.classList.toggle("editing", editing);
     editbar.classList.toggle("hidden", !editing);
-    brandTitle.textContent = store.getGame().title || "Trivia Show";
+    brandTitle.textContent = store.getGame().title || "Jeopardy Show";
     renderBoardSelectors();
     renderScores();
     renderBoard();
@@ -2371,7 +2371,7 @@
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = (store.getGame().title || "trivia-game").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + ".json";
+    link.download = (store.getGame().title || "jeopardy-game").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + ".json";
     document.body.appendChild(link);
     link.click();
     link.remove();
