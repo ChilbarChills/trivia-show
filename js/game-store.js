@@ -24,7 +24,7 @@
 
   function createBlankGame(title) {
     return {
-      title: title || "Trivia Show",
+      title: title || "Jeopardy Show",
       categories: Array.from({ length: 5 }, (_, ci) => ({
         name: "Category " + (ci + 1),
         clues: Array.from({ length: 5 }, (_, qi) => ({
@@ -136,7 +136,7 @@
       };
     });
     return {
-      title: typeof parsed.title === "string" && parsed.title.trim() ? parsed.title : "Trivia Show",
+      title: typeof parsed.title === "string" && parsed.title.trim() ? parsed.title : "Jeopardy Show",
       categories: categories
     };
   }
@@ -176,7 +176,7 @@
     let storageWarned = false;
     const listeners = [];
 
-    const initialBoard = createBoard("Board 1", createBlankGame("Trivia Show"));
+    const initialBoard = createBoard("Board 1", createBlankGame("Jeopardy Show"));
     const state = {
       boards: [initialBoard],
       activeBoardId: initialBoard.id,
@@ -357,7 +357,7 @@
 
       startGame: function (title, teamNames) {
         const b = getActiveBoard();
-        b.game.title = (title && String(title).trim()) || "Trivia Show";
+        b.game.title = (title && String(title).trim()) || "Jeopardy Show";
         state.teams = teamNames.map((name, i) => ({
           name: (name && String(name).trim()) || ("Team " + (i + 1)),
           score: 0
@@ -370,7 +370,7 @@
 
       saveSetupDraft: function (title, teamNames) {
         const b = getActiveBoard();
-        b.game.title = (title && String(title).trim()) || "Trivia Show";
+        b.game.title = (title && String(title).trim()) || "Jeopardy Show";
         state.teams = teamNames.map((name, i) => ({
           name: (name && String(name).trim()) || ("Team " + (i + 1)),
           score: state.teams[i] ? (Number(state.teams[i].score) || 0) : 0
