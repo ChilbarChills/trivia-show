@@ -873,7 +873,7 @@ textarea:focus {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(3, 8, 38, 0.54) 0%, rgba(3, 8, 38, 0.76) 50%, rgba(2, 5, 24, 0.92) 100%);
+  background: linear-gradient(180deg, rgba(3, 8, 38, 0.36) 0%, rgba(3, 8, 38, 0.54) 50%, rgba(2, 5, 24, 0.74) 100%);
 }
 
 .clue-top,
