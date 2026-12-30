@@ -87,9 +87,46 @@
   let pendingBg = "";
   let pendingAnswerBg = "";
 
+  function normalizeImageUrl(raw) {
+    if (!raw || typeof raw !== "string") return "";
+    let s = raw.trim().replace(/^["'<]+|["'>]+$/g, "").trim();
+    if (!s) return "";
+    if (/^data:image\//i.test(s) || /^blob:/i.test(s)) return s;
+
+    // Auto-prepend https:// for bare domains like i.imgur.com/abc.jpg
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(s) && !s.startsWith("/") && !s.startsWith("./") && !s.startsWith("../")) {
+      if (/^[a-z0-9.-]+\.[a-z]{2,}\//i.test(s)) s = "https://" + s;
+    }
+
+    try {
+      const u = new URL(s);
+      // Google Images redirect link (?imgurl=...)
+      if (/google\./i.test(u.hostname) && u.pathname.includes("/imgres")) {
+        const inner = u.searchParams.get("imgurl");
+        if (inner) return normalizeImageUrl(inner);
+      }
+      // Google Drive share link -> direct image URL
+      if (/drive\.google\.com$/i.test(u.hostname)) {
+        const m = u.pathname.match(/\/file\/d\/([^/]+)/);
+        const id = (m && m[1]) || u.searchParams.get("id");
+        if (id) return "https://lh3.googleusercontent.com/d/" + encodeURIComponent(id);
+      }
+      // Dropbox share link -> raw image
+      if (/dropbox\.com$/i.test(u.hostname)) {
+        u.searchParams.delete("dl");
+        u.searchParams.set("raw", "1");
+        return u.toString();
+      }
+    } catch (err) {}
+
+    return s;
+  }
+
   function setImage(el, src) {
-    if (src && typeof src === "string") {
-      el.src = src;
+    const clean = normalizeImageUrl(src);
+    if (clean) {
+      el.referrerPolicy = "no-referrer";
+      el.src = clean;
       el.classList.remove("hidden");
       el.onerror = () => el.classList.add("hidden");
     } else {
@@ -100,8 +137,9 @@
   }
 
   function setBgLayer(el, src) {
-    if (src && typeof src === "string") {
-      el.style.backgroundImage = "url(" + JSON.stringify(src) + ")";
+    const clean = normalizeImageUrl(src);
+    if (clean) {
+      el.style.backgroundImage = "url(" + JSON.stringify(clean) + ")";
       el.classList.add("visible");
     } else {
       el.style.backgroundImage = "";
@@ -1083,7 +1121,7 @@
     text: "",
     chars: [],
     index: 0,
-    speedMs: 200, // ~60 WPM (5 chars/word => 300 chars/min => 200ms/char)
+    speedMs: 80, // ~150 WPM (5 chars/word => 750 chars/min => 80ms/char)
     active: false,
     paused: false,
     pauseReason: "",
@@ -1886,8 +1924,8 @@
     });
     syncMcqVisibility();
 
-    $("editBgUrl").value = "";
-    $("editAnswerBgUrl").value = "";
+    $("editBgUrl").value = (pendingBg && !/^data:/i.test(pendingBg)) ? pendingBg : "";
+    $("editAnswerBgUrl").value = (pendingAnswerBg && !/^data:/i.test(pendingAnswerBg)) ? pendingAnswerBg : "";
     renderImagePreview($("editBgPreview"), pendingBg);
     renderImagePreview($("editAnswerBgPreview"), pendingAnswerBg);
 
@@ -1911,22 +1949,56 @@
   $("clueEditorCancelBtn").addEventListener("click", closeClueEditor);
 
   function renderImagePreview(el, src) {
-    if (src) {
-      el.style.backgroundImage = "url(" + JSON.stringify(src) + ")";
-      el.classList.add("has-image");
-    } else {
+    const label = el.querySelector("span");
+    const clean = normalizeImageUrl(src);
+    const reqId = String(Date.now() + Math.random());
+    el.dataset.reqId = reqId;
+
+    if (!clean) {
       el.style.backgroundImage = "";
       el.classList.remove("has-image");
+      if (label) { label.textContent = "No image"; label.style.color = ""; }
+      return;
     }
+
+    el.style.backgroundImage = "url(" + JSON.stringify(clean) + ")";
+    if (/^data:image\//i.test(clean)) {
+      el.classList.add("has-image");
+      if (label) { label.textContent = "No image"; label.style.color = ""; }
+      return;
+    }
+
+    el.classList.remove("has-image");
+    if (label) { label.textContent = "Loading image\u2026"; label.style.color = ""; }
+
+    const probe = new Image();
+    probe.referrerPolicy = "no-referrer";
+    probe.onload = () => {
+      if (el.dataset.reqId !== reqId) return;
+      el.style.backgroundImage = "url(" + JSON.stringify(clean) + ")";
+      el.classList.add("has-image");
+      if (label) { label.textContent = "No image"; label.style.color = ""; }
+    };
+    probe.onerror = () => {
+      if (el.dataset.reqId !== reqId) return;
+      el.style.backgroundImage = "";
+      el.classList.remove("has-image");
+      if (label) {
+        label.textContent = "Couldn\u2019t load link \u2014 use \u201CCopy image address\u201D or Upload";
+        label.style.color = "#ff9aa4";
+      }
+    };
+    probe.src = clean;
   }
 
   function setPendingImage(which, src) {
+    const clean = normalizeImageUrl(src);
     if (which === "question") {
-      pendingBg = src;
-      renderImagePreview($("editBgPreview"), src);
+      pendingBg = clean;
+      renderImagePreview($("editBgPreview"), clean);
     } else {
-      pendingAnswerBg = src;
-      renderImagePreview($("editAnswerBgPreview"), src);
+      pendingAnswerBg = clean;
+      renderImagePreview($("editAnswerBgPreview"), clean);
     }
   }
 
@@ -1987,21 +2059,33 @@
     setPendingImage("answer", "");
   });
 
-  $("editBgUrlBtn").addEventListener("click", () => {
-    const url = $("editBgUrl").value.trim();
-    if (!url) return;
-    setPendingImage("question", url);
-    $("editBgUrl").value = "";
+  function applyUrlInput(which, inputEl) {
+    const raw = inputEl.value.trim();
+    if (!raw) return;
+    const clean = normalizeImageUrl(raw);
+    setPendingImage(which, clean);
+    inputEl.value = clean;
+  }
+
+  $("editBgUrlBtn").addEventListener("click", () => applyUrlInput("question", $("editBgUrl")));
+  $("editAnswerBgUrlBtn").addEventListener("click", () => applyUrlInput("answer", $("editAnswerBgUrl")));
+
+  $("editBgUrl").addEventListener("change", () => applyUrlInput("question", $("editBgUrl")));
+  $("editAnswerBgUrl").addEventListener("change", () => applyUrlInput("answer", $("editAnswerBgUrl")));
+  $("editBgUrl").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); applyUrlInput("question", $("editBgUrl")); }
   });
-  $("editAnswerBgUrlBtn").addEventListener("click", () => {
-    const url = $("editAnswerBgUrl").value.trim();
-    if (!url) return;
-    setPendingImage("answer", url);
-    $("editAnswerBgUrl").value = "";
+  $("editAnswerBgUrl").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); applyUrlInput("answer", $("editAnswerBgUrl")); }
   });
 
   $("clueEditorSaveBtn").addEventListener("click", () => {
     if (!editingClue) return;
+    const typedBg = $("editBgUrl").value.trim();
+    if (typedBg) pendingBg = normalizeImageUrl(typedBg);
+    const typedAnswerBg = $("editAnswerBgUrl").value.trim();
+    if (typedAnswerBg) pendingAnswerBg = normalizeImageUrl(typedAnswerBg);
+
     const isMcqChecked = $("editMcq").checked;
     let choices = null;
     let correct = 0;
@@ -2088,6 +2172,16 @@
     const index = store.addCategory();
     renderBoard();
     openCategoryEditor(index);
+  });
+
+  $("removeCategoryBtn").addEventListener("click", () => {
+    const categories = store.getGame().categories;
+    if (categories.length <= 1) { alert("Keep at least one category."); return; }
+    const lastIndex = categories.length - 1;
+    const lastName = (categories[lastIndex] && categories[lastIndex].name) || ("Category " + (lastIndex + 1));
+    if (!confirm("Remove the last category (\"" + lastName + "\") and all of its clues?")) return;
+    store.deleteCategory(lastIndex);
+    renderBoard();
   });
 
   $("addRowBtn").addEventListener("click", () => {
