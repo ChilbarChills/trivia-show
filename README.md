@@ -1,6 +1,6 @@
-# Trivia Show
+# Jeopardy Show
 
-A single-screen, offline-ready Jeopardy-style trivia host board built with vanilla HTML, CSS, and JavaScript.
+A single-screen, offline-ready Jeopardy-style host board built with vanilla HTML, CSS, and JavaScript.
 
 ## Features
 
